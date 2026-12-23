@@ -85,7 +85,7 @@
 </div>
 
 <div class="card">
-  <textarea id="text" placeholder="Опиши тему или напиши пост сам. Кнопка «Написать через AI» сделает черновик."></textarea>
+  <textarea id="text" placeholder="Напиши тему, например «IELTS Writing для IT», и нажми «Написать через AI»."></textarea>
   <label>Ссылка на фото (необязательно, прямой адрес картинки)</label>
   <input id="photo" placeholder="https://.../image.jpg">
   <label>Запрос для поиска фото (на английском, можно поправить)</label>
@@ -114,7 +114,8 @@ const $ = (id) => document.getElementById(id);
 const SYSTEM = `Ты пишешь посты для Telegram-канала про IT: новости, лайфхаки, инструменты.
 Пиши на языке темы (по умолчанию русский). Структура: заголовок жирным, 3–5 коротких пунктов по сути.
 Разрешённые HTML-теги: <b>, <i>, <code>, <a href="...">. Markdown не используй, ничего не оборачивай в код-блоки.
-Не придумывай ссылки: добавляй <a href> только если уверен в адресе. Без воды и без эмодзи-перебора.`;
+Не придумывай ссылки: добавляй <a href> только если уверен в адресе. Без воды и без эмодзи-перебора.
+Весь пост не длиннее 900 символов.`;
 
 function getSettings() {
   return JSON.parse(localStorage.getItem(KEY) || '{}');
@@ -186,6 +187,12 @@ async function send() {
   if (!token || !channel) { setStatus('Заполни токен и канал и нажми «Сохранить настройки»'); return; }
   const html = fixHtml($('text').value.trim());
   if (!html) { setStatus('Пост пустой'); return; }
+  // Фото и текст уходят одним сообщением только если текст помещается в подпись (1024 символа)
+  const hasPhoto = $('photofile').files[0] || $('photo').value.trim();
+  if (hasPhoto && html.length > 1024) {
+    setStatus('Текст длиннее 1024 символов, поэтому фото не отправить вместе с ним. Сократи текст');
+    return;
+  }
 
   setStatus('Отправляю…');
   const photo = $('photo').value.trim();
@@ -229,8 +236,8 @@ async function send() {
 async function generate() {
   const { anthropic } = getSettings();
   if (!anthropic) { setStatus('Укажи ключ Anthropic и нажми «Сохранить настройки»'); return; }
-  const topic = prompt('Тема поста?');
-  if (!topic) return;
+  const topic = $('text').value.trim();
+  if (!topic) { setStatus('Сначала напиши тему в поле'); return; }
 
   setStatus('Пишу пост…');
   try {
