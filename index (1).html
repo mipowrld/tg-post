@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Пост в Telegram</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#2a7de1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 720px; margin: 24px auto; padding: 0 16px; background: #f5f6f8; color: #222; }
+  h1 { font-size: 20px; }
+  .card { background: #fff; border-radius: 12px; padding: 16px; margin-bottom: 14px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  label { display: block; font-size: 13px; color: #555; margin: 10px 0 4px; }
+  input, textarea { width: 100%; box-sizing: border-box; padding: 12px; border: 1px solid #ccd; border-radius: 10px; font: inherit; font-size: 16px; }
+  textarea { min-height: 220px; resize: vertical; }
+  .toolbar, .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .toolbar { margin-bottom: 8px; }
+  .btn { border: 0; border-radius: 10px; padding: 12px 16px; cursor: pointer; background: #e8ecf3; font: inherit; font-size: 15px; min-height: 44px; }
+  @media (max-width: 480px) {
+    body { margin: 12px auto; padding: 0 10px; }
+    .card { padding: 12px; }
+    .row .btn, .toolbar .btn { flex: 1 1 auto; }
+  }
+  .btn-primary { background: #2a7de1; color: #fff; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  #status { font-size: 14px; margin-top: 10px; color: #444; min-height: 18px; }
+  #preview { white-space: pre-wrap; word-wrap: break-word; }
+  .hint { font-size: 12px; color: #888; margin-top: 6px; }
+</style>
+</head>
+<body>
+<h1>Пост в Telegram-канал</h1>
+
+<div class="card">
+  <label>Токен бота</label>
+  <input id="token" type="password" placeholder="123456:ABC...">
+  <label>ID канала (@username или -100...)</label>
+  <input id="channel" placeholder="@my_channel">
+  <label>Ключ Gemini из Google AI Studio (нужен только для кнопки «Написать через AI»)</label>
+  <input id="anthropic" type="password" placeholder="AIza...">
+  <div class="row" style="margin-top:12px">
+    <button class="btn" onclick="saveSettings()">Сохранить настройки</button>
+    <span id="saved" class="hint"></span>
+  </div>
+  <div class="hint">Настройки хранятся только в этом браузере на этом устройстве. Не открывай страницу на чужом компьютере.</div>
+</div>
+
+<div class="card">
+  <div class="toolbar">
+    <button class="btn" onclick="wrap('b')"><b>B</b></button>
+    <button class="btn" onclick="wrap('i')"><i>I</i></button>
+    <button class="btn" onclick="wrap('code')">code</button>
+    <button class="btn" onclick="addLink()">🔗 Ссылка</button>
+  </div>
+  <textarea id="text" placeholder="Пиши пост. Чтобы оформить часть текста, выдели её и нажми B, I, code или Ссылка."></textarea>
+  <label>Ссылка на фото (необязательно, прямой адрес картинки)</label>
+  <input id="photo" placeholder="https://.../image.jpg">
+  <div class="row" style="margin-top:12px">
+    <button class="btn" onclick="generate()">✨ Написать через AI</button>
+    <button class="btn" onclick="preview()">👁 Предпросмотр</button>
+    <button class="btn btn-primary" onclick="send()">📢 Отправить в канал</button>
+  </div>
+  <div id="status"></div>
+</div>
+
+<div class="card" id="previewBox" style="display:none">
+  <div class="hint">Так пост будет выглядеть в канале (примерно):</div>
+  <div id="preview" style="margin-top:8px"></div>
+</div>
+
+<script>
+const KEY = 'tgpost_settings';
+const $ = (id) => document.getElementById(id);
+
+const SYSTEM = `Ты пишешь посты для Telegram-канала про IT: новости, лайфхаки, инструменты.
+Пиши на языке темы (по умолчанию русский). Структура: заголовок жирным, 3–5 коротких пунктов по сути.
+Разрешённые HTML-теги: <b>, <i>, <code>, <a href="...">. Markdown не используй, ничего не оборачивай в код-блоки.
+Не придумывай ссылки: добавляй <a href> только если уверен в адресе. Без воды и без эмодзи-перебора.`;
+
+function getSettings() {
+  return JSON.parse(localStorage.getItem(KEY) || '{}');
+}
+
+function loadSettings() {
+  const s = getSettings();
+  $('token').value = s.token || '';
+  $('channel').value = s.channel || '';
+  $('anthropic').value = s.anthropic || '';
+}
+
+function saveSettings() {
+  localStorage.setItem(KEY, JSON.stringify({
+    token: $('token').value.trim(),
+    channel: $('channel').value.trim(),
+    anthropic: $('anthropic').value.trim(),
+  }));
+  $('saved').textContent = 'Сохранено';
+}
+
+function setStatus(t) { $('status').textContent = t; }
+
+// Экранирует & и < так, чтобы Telegram не ругался, но теги <b>, <i>, <code>, <a> остались
+function fixHtml(s) {
+  return s
+    .replace(/&(?!amp;|lt;|gt;|quot;|#\d+;)/g, '&amp;')
+    .replace(/<(?!\/?(b|i|u|s|code|pre|a)[\s>])/g, '&lt;');
+}
+
+function wrap(tag) {
+  const ta = $('text');
+  const s = ta.selectionStart, e = ta.selectionEnd;
+  if (s === e) { setStatus('Сначала выдели текст'); return; }
+  const sel = ta.value.slice(s, e);
+  ta.value = ta.value.slice(0, s) + `<${tag}>${sel}</${tag}>` + ta.value.slice(e);
+  ta.focus();
+}
+
+function addLink() {
+  const ta = $('text');
+  const s = ta.selectionStart, e = ta.selectionEnd;
+  const sel = ta.value.slice(s, e) || 'текст ссылки';
+  const url = prompt('Адрес ссылки (https://...)');
+  if (!url) return;
+  ta.value = ta.value.slice(0, s) + `<a href="${url}">${sel}</a>` + ta.value.slice(e);
+  ta.focus();
+}
+
+function preview() {
+  const html = fixHtml($('text').value.trim());
+  $('preview').innerHTML = html || '<i>Пусто</i>';
+  $('previewBox').style.display = 'block';
+}
+
+function tg(method, body) {
+  const { token } = getSettings();
+  return fetch(`https://api.telegram.org/bot${token}/${method}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  }).then((r) => r.json());
+}
+
+async function send() {
+  const { token, channel } = getSettings();
+  if (!token || !channel) { setStatus('Заполни токен и канал и нажми «Сохранить настройки»'); return; }
+  const html = fixHtml($('text').value.trim());
+  if (!html) { setStatus('Пост пустой'); return; }
+
+  setStatus('Отправляю…');
+  const photo = $('photo').value.trim();
+
+  try {
+    if (photo) {
+      // Подпись к фото ограничена 1024 символами, поэтому короткий пост уходит одним сообщением с фото
+      const fits = html.length <= 1024;
+      const r = await tg('sendPhoto', {
+        chat_id: channel,
+        photo,
+        caption: fits ? html : undefined,
+        parse_mode: 'HTML',
+      });
+      if (r.ok && fits) { setStatus('Отправлено ✅'); return; }
+      if (!r.ok) setStatus('Фото не отправилось: ' + (r.description || 'ошибка') + '. Отправляю текст…');
+    }
+    const r = await tg('sendMessage', {
+      chat_id: channel,
+      text: html,
+      parse_mode: 'HTML',
+      link_preview_options: { is_disabled: true },
+    });
+    setStatus(r.ok ? 'Отправлено ✅' : 'Ошибка: ' + (r.description || 'неизвестно'));
+  } catch (err) {
+    setStatus('Не получилось отправить: ' + err.message);
+  }
+}
+
+async function generate() {
+  const { anthropic } = getSettings();
+  if (!anthropic) { setStatus('Укажи ключ Anthropic и нажми «Сохранить настройки»'); return; }
+  const topic = prompt('Тема поста?');
+  if (!topic) return;
+
+  setStatus('Пишу пост…');
+  try {
+    const url = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(anthropic);
+    const r = await fetch(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: SYSTEM }] },
+        contents: [{ role: 'user', parts: [{ text: 'Тема: ' + topic }] }],
+      }),
+    });
+    const d = await r.json();
+    if (!r.ok) { setStatus('Ошибка: ' + JSON.stringify(d.error || d)); return; }
+    $('text').value = ((d.candidates || [])[0]?.content?.parts || []).map((p) => p.text || '').join('');
+    setStatus('Готово: проверь текст и отправь');
+  } catch (err) {
+    setStatus('Не получилось: ' + err.message);
+  }
+}
+
+loadSettings();
+</script>
+</body>
+</html>
