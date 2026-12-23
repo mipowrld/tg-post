@@ -9,27 +9,60 @@
 <meta name="theme-color" content="#2a7de1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <style>
-  body { font-family: system-ui, sans-serif; max-width: 720px; margin: 24px auto; padding: 0 16px; background: #f5f6f8; color: #222; }
-  h1 { font-size: 20px; }
-  .card { background: #fff; border-radius: 12px; padding: 16px; margin-bottom: 14px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
-  label { display: block; font-size: 13px; color: #555; margin: 10px 0 4px; }
-  input, textarea { width: 100%; box-sizing: border-box; padding: 12px; border: 1px solid #ccd; border-radius: 10px; font: inherit; font-size: 16px; }
+  * { box-sizing: border-box; }
+  body {
+    font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+    max-width: 720px; margin: 24px auto; padding: 0 16px; color: #e8ecff;
+    min-height: 100vh;
+    background:
+      radial-gradient(900px 500px at 10% -10%, rgba(124, 92, 255, .35), transparent 60%),
+      radial-gradient(800px 500px at 110% 10%, rgba(0, 200, 255, .25), transparent 60%),
+      linear-gradient(160deg, #0b0d1f 0%, #141233 55%, #0b1a2e 100%);
+    background-attachment: fixed;
+  }
+  h1 {
+    font-size: 22px; margin: 8px 0 18px; font-weight: 700;
+    background: linear-gradient(90deg, #a78bfa, #5eead4);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .card {
+    background: rgba(255, 255, 255, .06); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, .12); border-radius: 16px;
+    padding: 18px; margin-bottom: 14px; box-shadow: 0 8px 32px rgba(0, 0, 0, .35);
+  }
+  label { display: block; font-size: 13px; color: #a9b1d6; margin: 12px 0 6px; }
+  input, textarea {
+    width: 100%; padding: 12px; font: inherit; font-size: 16px; color: #f2f4ff;
+    background: rgba(8, 10, 28, .6); border: 1px solid rgba(167, 139, 250, .25); border-radius: 12px;
+    outline: none; transition: border-color .2s, box-shadow .2s;
+  }
+  input:focus, textarea:focus { border-color: #a78bfa; box-shadow: 0 0 0 3px rgba(167, 139, 250, .25); }
+  input::placeholder, textarea::placeholder { color: #6b7399; }
   textarea { min-height: 220px; resize: vertical; }
-  .toolbar, .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-  .toolbar { margin-bottom: 8px; }
-  .btn { border: 0; border-radius: 10px; padding: 12px 16px; cursor: pointer; background: #e8ecf3; font: inherit; font-size: 15px; min-height: 44px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .btn {
+    border: 0; border-radius: 12px; padding: 12px 16px; cursor: pointer; font: inherit; font-size: 15px; min-height: 44px;
+    color: #e8ecff; background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .12);
+    transition: transform .1s, background .2s;
+  }
+  .btn:hover { background: rgba(255, 255, 255, .14); }
+  .btn:active { transform: scale(.97); }
+  .btn-primary {
+    background: linear-gradient(90deg, #7c5cff, #00c2ff); color: #fff; border: 0;
+    box-shadow: 0 6px 20px rgba(124, 92, 255, .45);
+  }
+  .btn-primary:hover { background: linear-gradient(90deg, #8f73ff, #22d3ee); }
+  .btn:disabled { opacity: .5; cursor: default; }
   @media (max-width: 480px) {
     body { margin: 12px auto; padding: 0 10px; }
-    .card { padding: 12px; }
-    .row .btn, .toolbar .btn { flex: 1 1 auto; }
+    .card { padding: 14px; }
+    .row .btn { flex: 1 1 auto; }
   }
-  .btn-primary { background: #2a7de1; color: #fff; }
-  .btn:disabled { opacity: .5; cursor: default; }
-  #status { font-size: 14px; margin-top: 10px; color: #444; min-height: 18px; }
-  #preview { white-space: pre-wrap; word-wrap: break-word; }
-  .hint { font-size: 12px; color: #888; margin-top: 6px; }
-  .thumb img { width: 110px; height: 76px; object-fit: cover; border-radius: 8px; cursor: pointer; border: 3px solid transparent; }
-  .thumb.sel img { border-color: #2a7de1; }
+  #status { font-size: 14px; margin-top: 12px; color: #c4b5fd; min-height: 18px; }
+  #preview { white-space: pre-wrap; word-wrap: break-word; color: #f2f4ff; }
+  .hint { font-size: 12px; color: #7d86b5; margin-top: 6px; }
+  .thumb img { width: 110px; height: 76px; object-fit: cover; border-radius: 10px; cursor: pointer; border: 2px solid transparent; transition: border-color .2s; }
+  .thumb.sel img { border-color: #a78bfa; box-shadow: 0 0 12px rgba(167, 139, 250, .5); }
 </style>
 </head>
 <body>
@@ -52,18 +85,15 @@
 </div>
 
 <div class="card">
-  <div class="toolbar">
-    <button class="btn" onclick="wrap('b')"><b>B</b></button>
-    <button class="btn" onclick="wrap('i')"><i>I</i></button>
-    <button class="btn" onclick="wrap('code')">code</button>
-    <button class="btn" onclick="addLink()">🔗 Ссылка</button>
-  </div>
-  <textarea id="text" placeholder="Пиши пост. Чтобы оформить часть текста, выдели её и нажми B, I, code или Ссылка."></textarea>
+  <textarea id="text" placeholder="Опиши тему или напиши пост сам. Кнопка «Написать через AI» сделает черновик."></textarea>
   <label>Ссылка на фото (необязательно, прямой адрес картинки)</label>
   <input id="photo" placeholder="https://.../image.jpg">
   <label>Запрос для поиска фото (на английском, можно поправить)</label>
   <div class="row"><input id="photoq" placeholder="student writing desk"><button class="btn" onclick="findPhotos()">🔍 Найти</button></div>
   <div id="photoGrid" class="row" style="margin-top:8px"></div>
+  <label>Или загрузи фото из галереи телефона (заменит ссылку)</label>
+  <input id="photofile" type="file" accept="image/*" onchange="showFile()">
+  <img id="photoPreview" alt="" style="display:none;max-width:100%;border-radius:8px;margin-top:8px">
   <div class="row" style="margin-top:12px">
     <button class="btn" onclick="generate()">✨ Написать через AI</button>
     <button class="btn" onclick="preview()">👁 Предпросмотр</button>
@@ -161,7 +191,18 @@ async function send() {
   const photo = $('photo').value.trim();
 
   try {
-    if (photo) {
+    const file = $('photofile').files[0];
+    if (file) {
+      // Фото из галереи отправляем файлом напрямую, без хостинга
+      const fits = html.length <= 1024;
+      const fd = new FormData();
+      fd.append('chat_id', channel);
+      fd.append('photo', file);
+      if (fits) { fd.append('caption', html); fd.append('parse_mode', 'HTML'); }
+      const r = await fetch(`https://api.telegram.org/bot${token}/sendPhoto`, { method: 'POST', body: fd }).then((x) => x.json());
+      if (r.ok && fits) { setStatus('Отправлено ✅'); return; }
+      if (!r.ok) setStatus('Фото не отправилось: ' + (r.description || 'ошибка') + '. Отправляю текст…');
+    } else if (photo) {
       // Подпись к фото ограничена 1024 символами, поэтому короткий пост уходит одним сообщением с фото
       const fits = html.length <= 1024;
       const r = await tg('sendPhoto', {
@@ -211,6 +252,15 @@ async function generate() {
   } catch (err) {
     setStatus('Не получилось: ' + err.message);
   }
+}
+
+// Показывает выбранное из галереи фото и отмечает, что оно уйдёт вместо ссылки
+function showFile() {
+  const f = $('photofile').files[0];
+  if (!f) return;
+  $('photoPreview').src = URL.createObjectURL(f);
+  $('photoPreview').style.display = 'block';
+  setStatus('Фото из галереи выбрано, оно отправится вместо ссылки');
 }
 
 // Просит модель придумать английский запрос для фото по смыслу поста
